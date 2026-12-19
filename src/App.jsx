@@ -114,14 +114,7 @@ function CornerAccent({ className }) {
         strokeWidth="1.7"
         strokeLinecap="round"
       />
-      <circle
-        cx="10"
-        cy="10"
-        r="3.2"
-        fill="#FFD700"
-        stroke="#8F5D00"
-        strokeWidth="1"
-      />
+      <circle cx="10" cy="10" r="3.2" fill="#FFD700" stroke="#8F5D00" strokeWidth="1" />
       <path d="M18 4L20 1L22 4" fill="#FFD700" />
       <path d="M4 18L1 20L4 22" fill="#FFD700" />
     </svg>
@@ -141,27 +134,13 @@ function RoyalPhotoFallback({ index, title }) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background:
-          'radial-gradient(circle at 50% 40%, #fffef8 0%, #f9e6a8 65%, #e8c252 100%)',
+        background: 'radial-gradient(circle at 50% 40%, #fffef8 0%, #f9e6a8 65%, #e8c252 100%)',
         padding: '18px',
         textAlign: 'center',
       }}
     >
-      <svg
-        width="74"
-        height="74"
-        viewBox="0 0 80 80"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle
-          cx="40"
-          cy="40"
-          r="35"
-          stroke="#B57E00"
-          strokeWidth="2.5"
-          strokeDasharray="4 4"
-        />
+      <svg width="74" height="74" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+        <circle cx="40" cy="40" r="35" stroke="#B57E00" strokeWidth="2.5" strokeDasharray="4 4" />
         <path
           d="M22 48L28 28L40 38L52 28L58 48H22Z"
           fill="#FFD700"
@@ -176,18 +155,11 @@ function RoyalPhotoFallback({ index, title }) {
       </svg>
       <div
         className="text-royal-gold-display"
-        style={{
-          fontSize: '1.05rem',
-          marginTop: '10px',
-          letterSpacing: '0.5px',
-        }}
+        style={{ fontSize: '1.05rem', marginTop: '10px', letterSpacing: '0.5px' }}
       >
         Golden Memory #{index + 1}
       </div>
-      <div
-        className="text-royal-black"
-        style={{ fontSize: '0.84rem', marginTop: '4px' }}
-      >
+      <div className="text-royal-black" style={{ fontSize: '0.84rem', marginTop: '4px' }}>
         {title}
       </div>
       <div
@@ -235,13 +207,7 @@ function Hero2027Centerpiece() {
             <stop offset="100%" stopColor="#F4F6F8" />
           </linearGradient>
           <filter id="goldShadow" x="-15%" y="-15%" width="130%" height="140%">
-            <feDropShadow
-              dx="0"
-              dy="6"
-              stdDeviation="3.5"
-              floodColor="#7D5000"
-              floodOpacity="0.48"
-            />
+            <feDropShadow dx="0" dy="6" stdDeviation="3.5" floodColor="#7D5000" floodOpacity="0.48" />
           </filter>
         </defs>
 
@@ -367,11 +333,10 @@ export default function App() {
   const [diaryPhase, setDiaryPhase] = useState('closed');
   const [memoryIndex, setMemoryIndex] = useState(0);
   const [flippingFromIndex, setFlippingFromIndex] = useState(null);
+  const [loadedPhotos, setLoadedPhotos] = useState({});
   const [failedPhotos, setFailedPhotos] = useState({});
 
-  const [envelopeTimer, setEnvelopeTimer] = useState(
-    CONFIG.envelope.autoCloseSeconds
-  );
+  const [envelopeTimer, setEnvelopeTimer] = useState(CONFIG.envelope.autoCloseSeconds);
   const [envelopeFolding, setEnvelopeFolding] = useState(false);
 
   const [cakeCut, setCakeCut] = useState(false);
@@ -391,6 +356,52 @@ export default function App() {
     stageTimersRef.current.push(id);
     return id;
   }, []);
+
+  const markPhotoLoaded = useCallback((idx) => {
+    setLoadedPhotos((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+  }, []);
+
+  const markPhotoFailed = useCallback((idx) => {
+    setFailedPhotos((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+  }, []);
+
+  // ======================================================
+  // SILENT BACKGROUND PRELOAD & DECODE FOR ALL 6 PHOTOS
+  // ======================================================
+  useEffect(() => {
+    let cancelled = false;
+
+    CONFIG.diary.memories.forEach((mem, idx) => {
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = mem.photo;
+
+      const onReady = () => {
+        if (!cancelled) markPhotoLoaded(idx);
+      };
+
+      const onFail = () => {
+        if (!cancelled) markPhotoFailed(idx);
+      };
+
+      if (img.complete && img.naturalWidth > 0) {
+        onReady();
+      } else {
+        img.onload = () => {
+          if (typeof img.decode === 'function') {
+            img.decode().then(onReady).catch(onReady);
+          } else {
+            onReady();
+          }
+        };
+        img.onerror = onFail;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [markPhotoLoaded, markPhotoFailed]);
 
   useEffect(() => {
     return () => {
@@ -426,21 +437,21 @@ export default function App() {
     setMuted(nowMuted);
   };
 
-  // Gently slowed typewriter speeds across Quiz, Diary & Shayari
-  const currentQuestionObj =
-    CONFIG.quiz.questions[quizIndex] || CONFIG.quiz.questions[0];
-  const quizTypewriter = useTypewriter(
-    currentQuestionObj.question,
-    46,
-    stage === 2
-  );
+  // Current Photo Ready Flag (waits for image before unroll + caption start)
+  const isCurrentPhotoReady = Boolean(loadedPhotos[memoryIndex] || failedPhotos[memoryIndex]);
 
-  const currentMemory =
-    CONFIG.diary.memories[memoryIndex] || CONFIG.diary.memories[0];
+  // Gently slowed typewriter speeds across Quiz, Diary & Shayari
+  const currentQuestionObj = CONFIG.quiz.questions[quizIndex] || CONFIG.quiz.questions[0];
+  const quizTypewriter = useTypewriter(currentQuestionObj.question, 46, stage === 2);
+
+  const currentMemory = CONFIG.diary.memories[memoryIndex] || CONFIG.diary.memories[0];
   const memoryTypewriter = useTypewriter(
     currentMemory.caption,
     38,
-    stage === 6 && diaryPhase === 'fullscreen' && flippingFromIndex === null
+    stage === 6 &&
+      diaryPhase === 'fullscreen' &&
+      flippingFromIndex === null &&
+      isCurrentPhotoReady
   );
 
   const currentShayari = CONFIG.greetingCard.shayaris[shayariIndex] || '';
@@ -657,10 +668,6 @@ export default function App() {
     return 'card';
   };
 
-  const markPhotoFailed = (idx) => {
-    setFailedPhotos((prev) => ({ ...prev, [idx]: true }));
-  };
-
   const renderMemoryImage = (memIdx) => {
     const item = CONFIG.diary.memories[memIdx];
     if (!item) return null;
@@ -672,6 +679,9 @@ export default function App() {
         src={item.photo}
         alt={item.title}
         className="diary-photo-img"
+        loading="eager"
+        decoding="sync"
+        onLoad={() => markPhotoLoaded(memIdx)}
         onError={() => markPhotoFailed(memIdx)}
       />
     );
@@ -760,31 +770,16 @@ export default function App() {
          ==================================================== */}
       {stage === 2 && (
         <main className="stage-overlay space-between">
-          <div
-            style={{
-              marginTop: '24px',
-              width: '100%',
-              display: 'flex',
-              justifyContent: 'center',
-            }}
-          >
+          <div style={{ marginTop: '24px', width: '100%', display: 'flex', justifyContent: 'center' }}>
             <div className="royal-ribbon">
-              <TypewriterText
-                text={CONFIG.quiz.ribbonHeading}
-                speed={34}
-                showCursor={false}
-              />
+              <TypewriterText text={CONFIG.quiz.ribbonHeading} speed={34} showCursor={false} />
             </div>
           </div>
 
           <div className="royal-card" style={{ margin: 'auto 0' }}>
             <div
               className="text-royal-black"
-              style={{
-                fontSize: '0.8rem',
-                letterSpacing: '1px',
-                marginBottom: '8px',
-              }}
+              style={{ fontSize: '0.8rem', letterSpacing: '1px', marginBottom: '8px' }}
             >
               QUESTION {quizIndex + 1} OF {CONFIG.quiz.questions.length}
             </div>
@@ -842,9 +837,7 @@ export default function App() {
             {quizFeedback && (
               <p
                 className={
-                  quizFeedbackType === 'correct'
-                    ? 'text-royal-gold'
-                    : 'text-royal-black'
+                  quizFeedbackType === 'correct' ? 'text-royal-gold' : 'text-royal-black'
                 }
                 style={{
                   marginTop: '14px',
@@ -873,11 +866,7 @@ export default function App() {
         <main className="stage-overlay space-between">
           <div style={{ marginTop: '34px' }}>
             <div className="royal-ribbon">
-              <TypewriterText
-                text="Unlocking Your Royal Surprise ✨"
-                speed={38}
-                showCursor={false}
-              />
+              <TypewriterText text="Unlocking Your Royal Surprise ✨" speed={38} showCursor={false} />
             </div>
           </div>
           <div />
@@ -899,19 +888,12 @@ export default function App() {
         <main className="stage-overlay space-between">
           <div style={{ marginTop: '28px' }}>
             <div className="royal-ribbon">
-              <TypewriterText
-                text="Castle of 2026 Memories 🏰✨"
-                speed={38}
-                showCursor={false}
-              />
+              <TypewriterText text="Castle of 2026 Memories 🏰✨" speed={38} showCursor={false} />
             </div>
           </div>
           <div />
           <div className="royal-card" style={{ padding: '16px 18px' }}>
-            <p
-              className="text-royal-gold"
-              style={{ fontSize: '1rem', lineHeight: 1.5 }}
-            >
+            <p className="text-royal-gold" style={{ fontSize: '1rem', lineHeight: 1.5 }}>
               <TypewriterText text={CONFIG.castle2026.catCaption} speed={44} />
             </p>
           </div>
@@ -924,10 +906,7 @@ export default function App() {
       {stage === 5 && (
         <main className="stage-overlay space-between">
           <div style={{ marginTop: '30px' }}>
-            <h2
-              className="text-royal-gold-display"
-              style={{ fontSize: '1.15rem' }}
-            >
+            <h2 className="text-royal-gold-display" style={{ fontSize: '1.15rem' }}>
               <TypewriterText text="2026 Royal Gate ✨" speed={44} />
             </h2>
           </div>
@@ -941,11 +920,7 @@ export default function App() {
           >
             {!door2026Open && (
               <div className="royal-ribbon" style={{ fontSize: '0.96rem' }}>
-                <TypewriterText
-                  text={CONFIG.door2026.nameplate}
-                  speed={38}
-                  showCursor={false}
-                />
+                <TypewriterText text={CONFIG.door2026.nameplate} speed={38} showCursor={false} />
               </div>
             )}
           </div>
@@ -957,11 +932,7 @@ export default function App() {
               onClick={handleOpenDoor2026}
               disabled={door2026Open}
             >
-              <TypewriterText
-                text={CONFIG.door2026.instruction}
-                speed={32}
-                showCursor={false}
-              />
+              <TypewriterText text={CONFIG.door2026.instruction} speed={32} showCursor={false} />
             </button>
           </div>
         </main>
@@ -982,19 +953,13 @@ export default function App() {
                     ? 'is-open'
                     : 'is-closing'
                 }`}
-                onClick={
-                  diaryPhase === 'closed' ? handleTapClosedDiary : undefined
-                }
+                onClick={diaryPhase === 'closed' ? handleTapClosedDiary : undefined}
               >
                 <div
                   className="diary-right-base"
-                  onClick={
-                    diaryPhase === 'openSpread' ? handleTapRightPage : undefined
-                  }
+                  onClick={diaryPhase === 'openSpread' ? handleTapRightPage : undefined}
                 >
-                  <div style={{ fontSize: '1.6rem', marginBottom: '10px' }}>
-                    ✨📖✨
-                  </div>
+                  <div style={{ fontSize: '1.6rem', marginBottom: '10px' }}>✨📖✨</div>
                   <p
                     className="text-royal-gold font-serif-royal"
                     style={{ fontSize: '0.96rem', lineHeight: 1.55 }}
@@ -1009,11 +974,7 @@ export default function App() {
                     <button
                       type="button"
                       className="btn-gold-3d"
-                      style={{
-                        marginTop: '16px',
-                        padding: '8px 14px',
-                        fontSize: '0.82rem',
-                      }}
+                      style={{ marginTop: '16px', padding: '8px 14px', fontSize: '0.82rem' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleTapRightPage();
@@ -1028,9 +989,7 @@ export default function App() {
                   <div className="diary-cover-face diary-cover-front">
                     <div className="diary-spine-shadow" />
                     <div className="diary-bookmark-ribbon" />
-                    <div style={{ fontSize: '2rem', marginBottom: '10px' }}>
-                      📖✨
-                    </div>
+                    <div style={{ fontSize: '2rem', marginBottom: '10px' }}>📖✨</div>
                     <h2
                       className="font-serif-royal"
                       style={{
@@ -1041,16 +1000,9 @@ export default function App() {
                         marginBottom: '14px',
                       }}
                     >
-                      <TypewriterText
-                        text={CONFIG.diary.coverTitle}
-                        speed={48}
-                        showCursor={false}
-                      />
+                      <TypewriterText text={CONFIG.diary.coverTitle} speed={48} showCursor={false} />
                     </h2>
-                    <div
-                      className="royal-ribbon"
-                      style={{ fontSize: '0.8rem', padding: '7px 12px' }}
-                    >
+                    <div className="royal-ribbon" style={{ fontSize: '0.8rem', padding: '7px 12px' }}>
                       <TypewriterText
                         key={`diary-sub-${diaryPhase}`}
                         text={
@@ -1107,10 +1059,7 @@ export default function App() {
                     marginBottom: '8px',
                   }}
                 >
-                  <span
-                    className="text-royal-gold-display"
-                    style={{ fontSize: '0.92rem' }}
-                  >
+                  <span className="text-royal-gold-display" style={{ fontSize: '0.92rem' }}>
                     <TypewriterText
                       key={`mem-title-${memoryIndex}`}
                       text={currentMemory.title}
@@ -1118,18 +1067,39 @@ export default function App() {
                       showCursor={false}
                     />
                   </span>
-                  <span
-                    className="text-royal-black"
-                    style={{ fontSize: '0.8rem' }}
-                  >
+                  <span className="text-royal-black" style={{ fontSize: '0.8rem' }}>
                     {memoryIndex + 1} / {CONFIG.diary.memories.length}
                   </span>
                 </div>
 
+                {/* Photo Frame: Unroll + Caption stay perfectly synced with loaded image */}
                 <div className="diary-photo-frame">
+                  {!isCurrentPhotoReady && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background:
+                          'radial-gradient(circle at 50% 45%, #fffef8 0%, #f9e8b5 100%)',
+                        zIndex: 2,
+                      }}
+                    >
+                      <span className="text-royal-gold" style={{ fontSize: '0.92rem' }}>
+                        ✨ Loading Memory...
+                      </span>
+                    </div>
+                  )}
                   <div
-                    key={`unroll-${memoryIndex}`}
-                    className="diary-photo-unroll"
+                    key={`unroll-${memoryIndex}-${isCurrentPhotoReady ? 'ready' : 'wait'}`}
+                    className={isCurrentPhotoReady ? 'diary-photo-unroll' : ''}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      opacity: isCurrentPhotoReady ? 1 : 0,
+                    }}
                   >
                     {renderMemoryImage(memoryIndex)}
                   </div>
@@ -1138,14 +1108,12 @@ export default function App() {
                 <div className="diary-caption-area">
                   <p
                     className="text-royal-black font-serif-royal"
-                    style={{
-                      fontSize: '1.02rem',
-                      lineHeight: 1.58,
-                      fontWeight: 700,
-                    }}
+                    style={{ fontSize: '1.02rem', lineHeight: 1.58, fontWeight: 700 }}
                   >
                     {memoryTypewriter.displayed}
-                    {!memoryTypewriter.done && <span className="type-cursor" />}
+                    {isCurrentPhotoReady && !memoryTypewriter.done && (
+                      <span className="type-cursor" />
+                    )}
                   </p>
                 </div>
 
@@ -1173,18 +1141,11 @@ export default function App() {
                           marginBottom: '8px',
                         }}
                       >
-                        <span
-                          className="text-royal-gold-display"
-                          style={{ fontSize: '0.92rem' }}
-                        >
+                        <span className="text-royal-gold-display" style={{ fontSize: '0.92rem' }}>
                           {CONFIG.diary.memories[flippingFromIndex]?.title}
                         </span>
-                        <span
-                          className="text-royal-black"
-                          style={{ fontSize: '0.8rem' }}
-                        >
-                          {flippingFromIndex + 1} /{' '}
-                          {CONFIG.diary.memories.length}
+                        <span className="text-royal-black" style={{ fontSize: '0.8rem' }}>
+                          {flippingFromIndex + 1} / {CONFIG.diary.memories.length}
                         </span>
                       </div>
                       <div className="diary-photo-frame">
@@ -1193,11 +1154,7 @@ export default function App() {
                       <div className="diary-caption-area">
                         <p
                           className="text-royal-black font-serif-royal"
-                          style={{
-                            fontSize: '1.02rem',
-                            lineHeight: 1.58,
-                            fontWeight: 700,
-                          }}
+                          style={{ fontSize: '1.02rem', lineHeight: 1.58, fontWeight: 700 }}
                         >
                           {CONFIG.diary.memories[flippingFromIndex]?.caption}
                         </p>
@@ -1253,11 +1210,7 @@ export default function App() {
                 onClick={handleOpenDoor2027}
                 disabled={door2027Open}
               >
-                <TypewriterText
-                  text={CONFIG.castle2027.doorButton}
-                  speed={34}
-                  showCursor={false}
-                />
+                <TypewriterText text={CONFIG.castle2027.doorButton} speed={34} showCursor={false} />
               </button>
             </>
           ) : (
@@ -1284,11 +1237,7 @@ export default function App() {
           className="stage-overlay"
           style={{ justifyContent: 'flex-start', paddingTop: '44px' }}
         >
-          <div
-            className={`envelope-wrapper ${
-              envelopeFolding ? 'folding-up' : ''
-            }`}
-          >
+          <div className={`envelope-wrapper ${envelopeFolding ? 'folding-up' : ''}`}>
             <div className="royal-letter-card">
               <div className="wax-seal-ribbon">
                 <TypewriterText
@@ -1356,20 +1305,13 @@ export default function App() {
                   gap: '10px',
                 }}
               >
-                <span
-                  className="text-royal-black"
-                  style={{ fontSize: '0.78rem', opacity: 0.78 }}
-                >
+                <span className="text-royal-black" style={{ fontSize: '0.78rem', opacity: 0.78 }}>
                   Auto-next in {envelopeTimer}s
                 </span>
                 <button
                   type="button"
                   className="btn-gold-3d"
-                  style={{
-                    minHeight: '42px',
-                    padding: '8px 18px',
-                    fontSize: '0.9rem',
-                  }}
+                  style={{ minHeight: '42px', padding: '8px 18px', fontSize: '0.9rem' }}
                   onClick={advanceFromEnvelope}
                 >
                   {CONFIG.envelope.nextButtonText}
@@ -1406,11 +1348,7 @@ export default function App() {
               setStage(10);
             }}
           >
-            <TypewriterText
-              text={CONFIG.hero2027.buttonText}
-              speed={32}
-              showCursor={false}
-            />
+            <TypewriterText text={CONFIG.hero2027.buttonText} speed={32} showCursor={false} />
           </button>
         </main>
       )}
@@ -1455,14 +1393,8 @@ export default function App() {
               </button>
             ) : (
               <div className="royal-card" style={{ padding: '14px 18px' }}>
-                <p
-                  className="text-royal-gold-display"
-                  style={{ fontSize: '1.1rem' }}
-                >
-                  <TypewriterText
-                    text={CONFIG.cake.celebrationText}
-                    speed={44}
-                  />
+                <p className="text-royal-gold-display" style={{ fontSize: '1.1rem' }}>
+                  <TypewriterText text={CONFIG.cake.celebrationText} speed={44} />
                 </p>
               </div>
             )}
@@ -1484,26 +1416,17 @@ export default function App() {
                 onClick={handleOpenGreetingCard}
               >
                 <div className="greeting-inner-preview">
-                  <p
-                    className="text-royal-gold-display"
-                    style={{ fontSize: '1.1rem' }}
-                  >
+                  <p className="text-royal-gold-display" style={{ fontSize: '1.1rem' }}>
                     For My Jaan ✨
                   </p>
                 </div>
 
                 <div className="greeting-card-cover">
                   <div className="greeting-cover-front">
-                    <div style={{ fontSize: '2.2rem', marginBottom: '12px' }}>
-                      💌👑
-                    </div>
+                    <div style={{ fontSize: '2.2rem', marginBottom: '12px' }}>💌👑</div>
                     <h2
                       className="text-royal-gold-display"
-                      style={{
-                        fontSize: '1.6rem',
-                        lineHeight: 1.35,
-                        marginBottom: '20px',
-                      }}
+                      style={{ fontSize: '1.6rem', lineHeight: 1.35, marginBottom: '20px' }}
                     >
                       <TypewriterText
                         text={CONFIG.greetingCard.coverTitle}
@@ -1511,10 +1434,7 @@ export default function App() {
                         showCursor={false}
                       />
                     </h2>
-                    <div
-                      className="royal-ribbon"
-                      style={{ fontSize: '0.84rem' }}
-                    >
+                    <div className="royal-ribbon" style={{ fontSize: '0.84rem' }}>
                       <TypewriterText
                         text={CONFIG.greetingCard.coverPrompt}
                         speed={34}
@@ -1529,17 +1449,11 @@ export default function App() {
           ) : (
             <div className="greeting-expanded-card">
               <div className="royal-ribbon">
-                <TypewriterText
-                  text="Royal Greeting Card 💌✨"
-                  speed={38}
-                  showCursor={false}
-                />
+                <TypewriterText text="Royal Greeting Card 💌✨" speed={38} showCursor={false} />
               </div>
 
               <div style={{ padding: '12px 6px' }}>
-                <div style={{ fontSize: '2.2rem', marginBottom: '14px' }}>
-                  💛✨
-                </div>
+                <div style={{ fontSize: '2.2rem', marginBottom: '14px' }}>💛✨</div>
                 <h2
                   className="text-royal-gold-display"
                   style={{
@@ -1557,11 +1471,7 @@ export default function App() {
                 </h2>
                 <p
                   className="text-royal-gold"
-                  style={{
-                    fontSize: '1.05rem',
-                    lineHeight: 1.65,
-                    minHeight: '84px',
-                  }}
+                  style={{ fontSize: '1.05rem', lineHeight: 1.65, minHeight: '84px' }}
                 >
                   <TypewriterText
                     text={CONFIG.greetingCard.page1Line2}
@@ -1606,18 +1516,10 @@ export default function App() {
               }}
             >
               <div className="royal-ribbon">
-                <TypewriterText
-                  text="मेरी प्यारी शायरी ❤️✨"
-                  speed={38}
-                  showCursor={false}
-                />
+                <TypewriterText text="मेरी प्यारी शायरी ❤️✨" speed={38} showCursor={false} />
               </div>
-              <span
-                className="text-royal-black"
-                style={{ fontSize: '0.82rem' }}
-              >
-                Shayari {shayariIndex + 1} of{' '}
-                {CONFIG.greetingCard.shayaris.length}
+              <span className="text-royal-black" style={{ fontSize: '0.82rem' }}>
+                Shayari {shayariIndex + 1} of {CONFIG.greetingCard.shayaris.length}
               </span>
             </div>
 
