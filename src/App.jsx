@@ -847,7 +847,7 @@ export default function App() {
                 }}
               >
                 <TypewriterText
-                  key={`fb-${quizFeedback}-${wrongOptionIdx}-${correctOptionIdx}`}
+                  key={`fb-${quizIndex}-${quizFeedback}`}
                   text={quizFeedback}
                   speed={30}
                 />
