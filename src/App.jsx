@@ -336,7 +336,6 @@ export default function App() {
   const [loadedPhotos, setLoadedPhotos] = useState({});
   const [failedPhotos, setFailedPhotos] = useState({});
 
-  const [envelopeTimer, setEnvelopeTimer] = useState(CONFIG.envelope.autoCloseSeconds);
   const [envelopeFolding, setEnvelopeFolding] = useState(false);
 
   const [cakeCut, setCakeCut] = useState(false);
@@ -477,7 +476,6 @@ export default function App() {
         setStage7Sub('door');
       } else if (event === 'door2027Done') {
         transitionWithFlash(() => {
-          setEnvelopeTimer(CONFIG.envelope.autoCloseSeconds);
           setEnvelopeFolding(false);
           setStage(8);
         }, 360);
@@ -503,21 +501,6 @@ export default function App() {
       setStage(9);
     }, 760);
   }, [envelopeFolding, scheduleTimer]);
-
-  useEffect(() => {
-    if (stage !== 8 || envelopeFolding) return;
-
-    if (envelopeTimer <= 0) {
-      advanceFromEnvelope();
-      return;
-    }
-
-    const tick = setTimeout(() => {
-      setEnvelopeTimer((prev) => prev - 1);
-    }, 1000);
-
-    return () => clearTimeout(tick);
-  }, [stage, envelopeTimer, envelopeFolding, advanceFromEnvelope]);
 
   const handleQuizOption = (idx) => {
     if (correctOptionIdx !== null) return;
@@ -646,7 +629,6 @@ export default function App() {
     setFlippingFromIndex(null);
     setStage7Sub('running');
     setDoor2027Open(false);
-    setEnvelopeTimer(CONFIG.envelope.autoCloseSeconds);
     setEnvelopeFolding(false);
     setCakeCut(false);
     setCardPhase('closed');
@@ -1230,7 +1212,7 @@ export default function App() {
       )}
 
       {/* ====================================================
-          STAGE 8: ROYAL RED-RIBBON ENVELOPE MESSAGE
+          STAGE 8: ROYAL RED-RIBBON ENVELOPE MESSAGE (NO TIMER)
          ==================================================== */}
       {stage === 8 && (
         <main
@@ -1286,7 +1268,7 @@ export default function App() {
                 style={{
                   fontSize: '0.92rem',
                   fontWeight: 700,
-                  marginBottom: '14px',
+                  marginBottom: '16px',
                   minHeight: '24px',
                 }}
               >
@@ -1297,26 +1279,14 @@ export default function App() {
                 />
               </p>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                }}
+              <button
+                type="button"
+                className="btn-gold-3d full-width"
+                style={{ minHeight: '44px', padding: '10px 18px', fontSize: '0.94rem' }}
+                onClick={advanceFromEnvelope}
               >
-                <span className="text-royal-black" style={{ fontSize: '0.78rem', opacity: 0.78 }}>
-                  Auto-next in {envelopeTimer}s
-                </span>
-                <button
-                  type="button"
-                  className="btn-gold-3d"
-                  style={{ minHeight: '42px', padding: '8px 18px', fontSize: '0.9rem' }}
-                  onClick={advanceFromEnvelope}
-                >
-                  {CONFIG.envelope.nextButtonText}
-                </button>
-              </div>
+                {CONFIG.envelope.nextButtonText}
+              </button>
             </div>
           </div>
         </main>
